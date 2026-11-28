@@ -16,17 +16,19 @@
 :root{--ivory:#fbf4e4;--dim:rgba(251,244,228,.78);--gold:#f2c14e;--gold2:#ffd97a;--glass:rgba(12,22,17,.46);--line:rgba(255,236,190,.2);
  --serif:'Fraunces',Georgia,serif;--sans:'Plus Jakarta Sans','Segoe UI',system-ui,sans-serif;color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
-html{background:#0d1a14}
-body{margin:0;color:var(--ivory);font:17px/1.55 var(--sans);overflow-x:hidden;-webkit-font-smoothing:antialiased;background:#0d1a14}
+html{background:#8f86a8}
+body{margin:0;color:var(--ivory);font:17px/1.55 var(--sans);overflow-x:hidden;-webkit-font-smoothing:antialiased;background:linear-gradient(180deg,#6f82bb 0%,#e6b9a8 52%,#8aa56a 100%) fixed}
 h1,h2{margin:0;font-family:var(--serif);font-weight:700;line-height:1.08;letter-spacing:-.015em;text-wrap:balance;font-variation-settings:"SOFT" 100}
 p{margin:0}a{color:inherit}
 :focus-visible{outline:3px solid var(--gold);outline-offset:3px}
 .hl{color:var(--gold2);font-style:italic}
-#world{position:fixed;inset:0;width:100%;height:100%;display:block;z-index:0}
+#world{position:fixed;inset:0;width:100%;height:100%;display:block;z-index:0;opacity:0;transition:opacity 1.4s ease}
+#world.on{opacity:1}
+#b0 .copy{opacity:1}
 .no-gl body{background:radial-gradient(ellipse at 70% 20%,#ffe2a0 0,rgba(255,200,120,.3) 18%,transparent 45%),linear-gradient(180deg,#2c5a6e,#3f6b4a 55%,#16301f)}
 
 /* loader */
-#loader{position:fixed;inset:0;z-index:100;display:grid;place-items:center;background:radial-gradient(ellipse at 50% 60%,#1d3a28 0,#0b1610 70%);transition:opacity 1.6s ease,visibility 1.6s}
+#loader{display:none!important;position:fixed;inset:0;z-index:100;display:grid;place-items:center;background:radial-gradient(ellipse at 50% 60%,#1d3a28 0,#0b1610 70%);transition:opacity 1.6s ease,visibility 1.6s}
 #loader.done{opacity:0;visibility:hidden}
 #loader .in{text-align:center}
 #loader .seed{width:64px;height:64px;margin:0 auto 18px;border-radius:50%;background:radial-gradient(circle at 40% 35%,#fff3c4,#f2c14e 45%,#b37a12 100%);box-shadow:0 0 60px 10px rgba(242,193,78,.45);animation:pulse 1.6s ease-in-out infinite}
@@ -312,7 +314,7 @@ const U={uTime:{value:0},uGlow:{value:0},uNight:{value:0},uImpulse:{value:0}}; /
 // ---------- renderer ----------
 const canvas=$('#world');let renderer;
 try{renderer=new THREE.WebGLRenderer({canvas,antialias:!MOB,powerPreference:'high-performance'});}
-catch(e){document.documentElement.classList.add('no-gl');loader.classList.add('done');window.__noGL=true;}
+catch(e){document.documentElement.classList.add('no-gl');loader.classList.add('done');canvas.classList.add('on');window.__noGL=true;}
 if(renderer){
 const DPR=Math.min(devicePixelRatio||1,Q?1.6:1.35);
 renderer.setPixelRatio(DPR);renderer.setSize(canvas.clientWidth||innerWidth,canvas.clientHeight||innerHeight,false);
@@ -1311,7 +1313,7 @@ function tick(){fit();const dt=Math.min(clock.getDelta(),.05);T+=dt;U.uTime.valu
  updChars(T);
  pond.visible=camera.position.distanceTo(_v.set(POND.x,0,POND.z))<700&&(curBeat===0||curBeat>=B.brand);
  composer.render();
- if(++frames===3){loader.classList.add('done');}}
+ if(++frames===3){loader.classList.add('done');canvas.classList.add('on');}}
 renderer.setAnimationLoop(tick);
 let fitW=0,fitH=0;
 function fit(){const w=canvas.clientWidth||innerWidth,h=canvas.clientHeight||innerHeight;if(w===fitW&&h===fitH||w<2||h<2)return;fitW=w;fitH=h;
