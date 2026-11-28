@@ -316,7 +316,7 @@ catch(e){document.documentElement.classList.add('no-gl');loader.classList.add('d
 if(renderer){
 const DPR=Math.min(devicePixelRatio||1,Q?1.6:1.35);
 renderer.setPixelRatio(DPR);renderer.setSize(canvas.clientWidth||innerWidth,canvas.clientHeight||innerHeight,false);
-renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=.9;
+renderer.setClearColor(0x8b84a6,1);renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=.9;
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 const scene=new THREE.Scene();
 scene.fog=new THREE.FogExp2(0xffffff,.0016);
@@ -427,12 +427,16 @@ vec3 shade(vec3 n,vec3 refl){vec3 v=normalize(cameraPosition-vW);float fr=.03+.9
    gl_FragColor=vec4(col,.9);}`});
  const river=new THREE.Mesh(g,m);river.renderOrder=1;scene.add(river);
 }
-const pond=new Reflector(new THREE.CircleGeometry(POND.r+10,64),{textureWidth:Q?1024:512,textureHeight:Q?1024:512,clipBias:.003,
+const POND_VS=`varying vec3 vW;varying vec2 vUv;void main(){vUv=uv;vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`;
+// Phones get a plain shader pond (sky reflection, no render-to-texture): the real mirror crashes the picture on iPhones
+const pond=Q?new Reflector(new THREE.CircleGeometry(POND.r+10,64),{textureWidth:1024,textureHeight:1024,clipBias:.003,
  shader:{uniforms:Object.assign({tDiffuse:{value:null},textureMatrix:{value:null},color:{value:null}},waterU),
   vertexShader:`uniform mat4 textureMatrix;varying vec4 vUvR;varying vec3 vW;varying vec2 vUv;void main(){vUv=uv;vUvR=textureMatrix*vec4(position,1.);vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
   fragmentShader:`uniform sampler2D tDiffuse;varying vec4 vUvR;`+WATER_FS+`void main(){vec3 n=waterN(vW.xz*1.6);vec2 off=n.xz*.9;
    vec4 uvr=vUvR;uvr.xy+=off*uvr.w*.04;vec3 refl=texture2DProj(tDiffuse,uvr).rgb;
-   vec3 col=shade(n,refl*1.05);float d=length(vUv-.5)*2.;gl_FragColor=vec4(col,1.);}`}});
+   vec3 col=shade(n,refl*1.05);gl_FragColor=vec4(col,1.);}`}}):
+ new THREE.Mesh(new THREE.CircleGeometry(POND.r+10,48),new THREE.ShaderMaterial({uniforms:waterU,vertexShader:POND_VS,
+  fragmentShader:WATER_FS+`void main(){vec3 n=waterN(vW.xz*1.6);vec3 v=normalize(cameraPosition-vW);vec3 r=reflect(-v,n);vec3 sky=mix(uHor,uZen,pow(clamp(r.y,0.,1.),.5));gl_FragColor=vec4(shade(n,sky),1.);}`}));
 pond.rotation.x=-Math.PI/2;pond.position.set(POND.x,WATER_Y,POND.z);scene.add(pond);
 // lily pads and night lotuses on the pond
 const lotusMats=[];
