@@ -315,7 +315,7 @@ try{renderer=new THREE.WebGLRenderer({canvas,antialias:!MOB,powerPreference:'hig
 catch(e){document.documentElement.classList.add('no-gl');loader.classList.add('done');window.__noGL=true;}
 if(renderer){
 const DPR=Math.min(devicePixelRatio||1,Q?1.6:1.35);
-renderer.setPixelRatio(DPR);renderer.setSize(innerWidth,innerHeight);
+renderer.setPixelRatio(DPR);renderer.setSize(canvas.clientWidth||innerWidth,canvas.clientHeight||innerHeight,false);
 renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=.9;
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 const scene=new THREE.Scene();
@@ -1277,7 +1277,7 @@ function animStations(dt,T){
 const clock=new THREE.Clock(),camP=V3(),camL=V3(),tgtP=V3(),tgtL=V3();let first=true,frames=0;
 readScroll();camAt(gIdx,camP,camL);camera.position.copy(camP);
 const deckP=V3(),deckL=V3();
-function tick(){const dt=Math.min(clock.getDelta(),.05);T+=dt;U.uTime.value=T;readScroll();updateDOM();
+function tick(){fit();const dt=Math.min(clock.getDelta(),.05);T+=dt;U.uTime.value=T;readScroll();updateDOM();
  const g=deckMode?B.les+.5:gIdx;palAt(Math.min(g,NB_));
  U.uGlow.value=cur.glow;U.uNight.value=cur.stars;U.uImpulse.value*=Math.exp(-dt*1.6);
  hemi.color.copy(cur.hemS);hemi.groundColor.copy(cur.hemG);hemi.intensity=cur.hemI;sun.color.copy(cur.sun);sun.intensity=cur.sunI;
@@ -1309,8 +1309,11 @@ function tick(){const dt=Math.min(clock.getDelta(),.05);T+=dt;U.uTime.value=T;re
  composer.render();
  if(++frames===3){loader.classList.add('done');}}
 renderer.setAnimationLoop(tick);
-addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.fov=matchMedia('(max-width:860px)').matches?62:48;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);composer.setSize(innerWidth,innerHeight);
- grade.uniforms.uRes.value.set(innerWidth,innerHeight);ptScale.value=innerHeight*renderer.getPixelRatio()*.55;measure();});
+let fitW=0,fitH=0;
+function fit(){const w=canvas.clientWidth||innerWidth,h=canvas.clientHeight||innerHeight;if(w===fitW&&h===fitH||w<2||h<2)return;fitW=w;fitH=h;
+ camera.aspect=w/h;camera.fov=w<=860?62:48;camera.updateProjectionMatrix();renderer.setSize(w,h,false);composer.setSize(w,h);
+ grade.uniforms.uRes.value.set(w,h);ptScale.value=h*renderer.getPixelRatio()*.55;measure();}
+addEventListener('resize',fit);if(window.ResizeObserver)new ResizeObserver(fit).observe(canvas);fit();
 }
 }
 </script>
