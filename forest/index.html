@@ -424,7 +424,7 @@ vec3 shade(vec3 n,vec3 refl){vec3 v=normalize(cameraPosition-vW);float fr=.03+.9
   vertexShader:`varying vec3 vW;varying vec2 vUv;void main(){vUv=uv;vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
   fragmentShader:WATER_FS+`void main(){vec2 fp=vW.xz+vec2(0.,-uTime*6.);vec3 n=waterN(vec2(vUv.x*30.,vUv.y*25.-uTime*4.));
    vec3 v=normalize(cameraPosition-vW);vec3 r=reflect(-v,n);vec3 sky=mix(uHor,uZen,pow(clamp(r.y,0.,1.),.5));
-   vec3 col=shade(n,sky);float edge=smoothstep(0.,.12,vUv.x)*smoothstep(1.,.88,vUv.x);
+   vec3 col=shade(n,sky);float edge=smoothstep(0.,.12,vUv.x)*(1.-smoothstep(.88,1.,vUv.x));
    float foam=smoothstep(.62,.9,vn(vec2(vUv.x*8.,vUv.y*12.-uTime*3.)))*(1.-edge)*.8;col=mix(col,vec3(.95),foam);
    gl_FragColor=vec4(col,.9);}`});
  const river=new THREE.Mesh(g,m);river.renderOrder=1;scene.add(river);
@@ -458,16 +458,16 @@ const sky=new THREE.Mesh(new THREE.SphereGeometry(3000,64,32),new THREE.ShaderMa
  float h13(vec3 p){p=fract(p*.1031);p+=dot(p,p.zyx+31.32);return fract((p.x+p.y)*p.z);}
  void main(){vec3 d=normalize(vDir);float h=d.y;vec3 L=normalize(uSunDir);float sd=max(dot(d,L),0.);
   vec3 hor=mix(uHor,uHor*.8+uSun*.3,pow(sd,3.));vec3 col=mix(hor,uZen,pow(clamp(h,0.,1.),.45));
-  col=mix(col,uFog,smoothstep(.04,-.08,h));
+  col=mix(col,uFog,(1.-smoothstep(-.08,.04,h)));
   col+=uSun*(pow(sd,6.)*.18+pow(sd,60.)*.5)+uSun*smoothstep(.9994,.9998,sd)*6.;
   // stars
-  vec3 sp=d*300.;vec3 cl=floor(sp);float r=h13(cl);float st=step(.9972,r)*smoothstep(.45,0.,length(fract(sp)-.5));
+  vec3 sp=d*300.;vec3 cl=floor(sp);float r=h13(cl);float st=step(.9972,r)*(1.-smoothstep(0.,.45,length(fract(sp)-.5)));
   st*=.5+.5*sin(uTime*2.5+r*500.);col+=mix(vec3(.8,.9,1.),vec3(1.,.85,.6),fract(r*91.))*st*uStars*smoothstep(.0,.3,h)*3.;
   // milky way haze
-  float mw=fbm2(vec2(atan(d.z,d.x)*3.,d.y*6.))*smoothstep(.5,0.,abs(d.y-.45+d.x*.4));col+=vec3(.35,.4,.7)*mw*mw*uStars*.35;
+  float mw=fbm2(vec2(atan(d.z,d.x)*3.,d.y*6.))*(1.-smoothstep(0.,.5,abs(d.y-.45+d.x*.4)));col+=vec3(.35,.4,.7)*mw*mw*uStars*.35;
   // aurora curtains
   if(uAur>0.){vec3 a=vec3(0.);for(int i=0;i<4;i++){float fi=float(i);vec2 q=d.xz/(d.y+.25)*(1.+fi*.12);
-    float band=fbm2(vec2(q.x*.8+uTime*.03+fi,q.y*.25-uTime*.02));float curtain=smoothstep(.45,.0,abs(q.y+.6-band*1.6+fi*.15));
+    float band=fbm2(vec2(q.x*.8+uTime*.03+fi,q.y*.25-uTime*.02));float curtain=(1.-smoothstep(.0,.45,abs(q.y+.6-band*1.6+fi*.15)));
     float ray=.6+.4*vn(vec2(q.x*12.+fi*3.,uTime*.4));a+=mix(vec3(.1,1.,.55),vec3(.7,.3,1.),fi/3.)*curtain*ray*(.55-fi*.1);}
    col+=a*uAur*smoothstep(.05,.35,h)*.9;}
   // clouds
@@ -751,7 +751,7 @@ function waterfall(parent,x,y,z,ang,L,w){const g=new THREE.PlaneGeometry(w,1,8,6
   vertexShader:`varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
   fragmentShader:`uniform float uTime,uB;uniform vec3 uCol;varying vec2 vUv;${GLSL_NOISE}
   void main(){float s=1.-vUv.y;float n=vn(vec2(vUv.x*9.,s*5.-uTime*2.))*.6+vn(vec2(vUv.x*23.,s*13.-uTime*3.4))*.4;
-  float e=smoothstep(0.,.22,vUv.x)*smoothstep(1.,.78,vUv.x);float al=e*(.45+.55*n)*(1.-smoothstep(.5,1.,s));
+  float e=smoothstep(0.,.22,vUv.x)*(1.-smoothstep(.78,1.,vUv.x));float al=e*(.45+.55*n)*(1.-smoothstep(.5,1.,s));
   vec3 c=mix(uCol,vec3(1.),smoothstep(.5,.85,n));gl_FragColor=vec4(c*uB,al*.9);}`});
  wfMats.push(m);const grp=new THREE.Group();grp.position.set(x,y,z);grp.rotation.y=ang;grp.add(new THREE.Mesh(g,m));
  const mist=new THREE.Sprite(cloudMats[0]);mist.position.set(0,-L*.92,10);mist.scale.setScalar(L*.5);grp.add(mist);parent.add(grp);}
@@ -1030,20 +1030,20 @@ field(Q?3200:1100,i=>{const a=rand()*6.283,r=i<400?rr(14,70):rr(20,280),x=Math.c
  void main(){vec3 p=position;float t=uTime*aR.y*.4+aR.x;p+=vec3(sin(t*1.3)*2.2+sin(t*.37)*4.,sin(t*.9)*1.2,cos(t*1.1)*2.2+cos(t*.29)*4.);
   vec4 mv=modelViewMatrix*vec4(p,1.);float bl=pow(.5+.5*sin(uTime*(1.5+aR.z*2.5)+aR.x*9.),3.);vA=bl*(.08+uNight*.95);
   vC=mix(vec3(1.,.85,.3),vec3(.6,1.,.45),aR.w);gl_PointSize=(1.2+aR.z)*uScale*.11/max(-mv.z,1.)*(1.+uNight);gl_Position=projectionMatrix*mv;}`,
- `varying float vA;varying vec3 vC;void main(){float d=length(gl_PointCoord-.5);float a=smoothstep(.5,0.,d);a=a*a;gl_FragColor=vec4(vC*3.*a*vA,a*vA);}`);
+ `varying float vA;varying vec3 vC;void main(){float d=length(gl_PointCoord-.5);float a=(1.-smoothstep(0.,.5,d));a=a*a;gl_FragColor=vec4(vC*3.*a*vA,a*vA);}`);
 // golden motes spiralling up around the Moneytree
 field(Q?2400:900,i=>[[0,rand()*120,0],[rand()*6.28,rr(8,62),rr(.4,1.2),rand()]],
  `attribute vec4 aR;uniform float uTime,uScale,uGlow;varying float vA;
  void main(){float y=mod(position.y+uTime*aR.z*2.2,120.);float a=aR.x+uTime*.05*aR.z+y*.015;float r=aR.y*(.6+.4*sin(y*.03+aR.w*6.));
-  vec3 p=vec3(cos(a)*r,y,sin(a)*r);vec4 mv=modelViewMatrix*vec4(p,1.);vA=smoothstep(0.,10.,y)*smoothstep(120.,90.,y)*(.25+uGlow*.4)*(.5+.5*sin(uTime*3.+aR.w*40.));
+  vec3 p=vec3(cos(a)*r,y,sin(a)*r);vec4 mv=modelViewMatrix*vec4(p,1.);vA=smoothstep(0.,10.,y)*(1.-smoothstep(90.,120.,y))*(.25+uGlow*.4)*(.5+.5*sin(uTime*3.+aR.w*40.));
   gl_PointSize=(.8+aR.w*1.4)*uScale*.1/max(-mv.z,1.);gl_Position=projectionMatrix*mv;}`,
- `varying float vA;void main(){float d=length(gl_PointCoord-.5);float a=smoothstep(.5,0.,d);gl_FragColor=vec4(vec3(1.,.78,.32)*2.5*a*vA,a*vA);}`);
+ `varying float vA;void main(){float d=length(gl_PointCoord-.5);float a=(1.-smoothstep(0.,.5,d));gl_FragColor=vec4(vec3(1.,.78,.32)*2.5*a*vA,a*vA);}`);
 // falling leaves tumbling out of the crown
 {const lt=texOf(leafCanvas(false),false);
  field(Q?900:350,i=>{const a=rand()*6.283,r=rr(5,80);return [[Math.cos(a)*r,rand()*100,Math.sin(a)*r],[rand()*6.28,rr(.6,1.4),rand(),rand()]];},
  `attribute vec4 aR;uniform float uTime,uScale;varying float vRot,vA,vG;
  void main(){float t=uTime*aR.y;float y=100.-mod(position.y+t*3.,100.);vec3 p=position;p.y=y+4.;float s=aR.x+t*.6;p.x+=sin(s)*6.+sin(t*.2+aR.z*6.)*14.;p.z+=cos(s*.8)*6.+uTime*1.5*aR.z;
-  vec4 mv=modelViewMatrix*vec4(p,1.);vRot=t*2.+aR.x;vA=smoothstep(0.,8.,y)*smoothstep(100.,90.,y);vG=aR.w;gl_PointSize=(1.6+aR.z)*uScale*.25/max(-mv.z,1.);gl_Position=projectionMatrix*mv;}`,
+  vec4 mv=modelViewMatrix*vec4(p,1.);vRot=t*2.+aR.x;vA=smoothstep(0.,8.,y)*(1.-smoothstep(90.,100.,y));vG=aR.w;gl_PointSize=(1.6+aR.z)*uScale*.25/max(-mv.z,1.);gl_Position=projectionMatrix*mv;}`,
  `uniform sampler2D uMap;uniform float uGlow;varying float vRot,vA,vG;void main(){vec2 q=gl_PointCoord-.5;float c=cos(vRot),s=sin(vRot);q=mat2(c,-s,s,c)*q*vec2(1.,1.+.6*sin(vRot*1.7))+.5;
   if(q.x<0.||q.y<0.||q.x>1.||q.y>1.)discard;vec4 t=texture2D(uMap,q*.35+.3);if(t.a<.5)discard;vec3 col=vG>.8?vec3(1.,.75,.25):vec3(.42,.68,.25);gl_FragColor=vec4(t.rgb*col*(.7+uGlow*.15),vA);}`,
  THREE.NormalBlending,{uMap:{value:lt}});}
@@ -1132,7 +1132,7 @@ const sparkle=field(600,i=>[[0,-999,0],[0,0,0,0]],
  void main(){float t=uTime-uBurst;vec3 dir=normalize(vec3(sin(aR.x*6.28+position.x),cos(aR.y*5.+position.z)*.8+.4,cos(aR.x*6.28+position.z)));
   vec3 p=uOrigin+dir*(t*(14.+position.x*0.)*(.6+aR.z))*(1.-exp(-t))*3.-vec3(0.,t*t*2.,0.);vA=t<0.||t>3.?0.:(1.-t/3.)*(.5+.5*sin(uTime*20.+aR.w*50.));
   vec4 mv=modelViewMatrix*vec4(p,1.);gl_PointSize=(1.+aR.w*2.)*uScale*.12/max(-mv.z,1.);gl_Position=projectionMatrix*mv;}`,
- `varying float vA;void main(){float d=length(gl_PointCoord-.5);float a=smoothstep(.5,0.,d);gl_FragColor=vec4(vec3(1.,.85,.4)*4.*a*vA,a*vA);}`,THREE.AdditiveBlending,{uBurst:{value:-99},uOrigin:{value:V3(0,80,0)}});
+ `varying float vA;void main(){float d=length(gl_PointCoord-.5);float a=(1.-smoothstep(0.,.5,d));gl_FragColor=vec4(vec3(1.,.85,.4)*4.*a*vA,a*vA);}`,THREE.AdditiveBlending,{uBurst:{value:-99},uOrigin:{value:V3(0,80,0)}});
 {const a=sparkle.uniforms;const g=scene.children[scene.children.length-1].geometry,r=g.attributes.aR;for(let i=0;i<600;i++)r.setXYZW(i,rand(),rand(),rand(),rand());r.needsUpdate=true;const p=g.attributes.position;for(let i=0;i<600;i++)p.setXYZ(i,rand(),0,rand());p.needsUpdate=true;}
 function shakeTree(T){U.uImpulse.value=1;sparkle.uniforms.uBurst.value=T;sparkle.uniforms.uOrigin.value.set(0,100,0);
  let k=0;for(const c of shower.d){if(c.on)continue;if(k++>shower.n*.8)break;const cl=clusters[(rand()*clusters.length)|0];c.on=true;c.life=0;c.p.copy(cl.p).add(V3(rr(-3,3),-cl.r*.6,rr(-3,3))).multiplyScalar(TS);
@@ -1152,6 +1152,9 @@ const mist=[];for(let i=0;i<(Q?40:20);i++){const s=new THREE.Sprite(cloudMats[i%
 await step('lighting the lanterns');
 // ---------- post: bloom + a filmic grade (vignette, warm lift, grain, lens fringing) ----------
 const composer=new EffectComposer(renderer);composer.addPass(new RenderPass(scene,camera));
+const scrub=new ShaderPass({uniforms:{tDiffuse:{value:null}},vertexShader:`varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+ fragmentShader:`uniform sampler2D tDiffuse;varying vec2 vUv;void main(){vec4 c=texture2D(tDiffuse,vUv);bool bad=!(c.r==c.r)||!(c.g==c.g)||!(c.b==c.b)||!(c.a==c.a);c=bad?vec4(0.,0.,0.,1.):c;gl_FragColor=vec4(clamp(c.rgb,vec3(0.),vec3(24.)),1.);}`});
+composer.addPass(scrub);
 const bloom=new UnrealBloomPass(new THREE.Vector2(innerWidth/(Q?1:2),innerHeight/(Q?1:2)),.5,.6,.88);composer.addPass(bloom);
 const grade=new ShaderPass({uniforms:{tDiffuse:{value:null},uTime:U.uTime,uNight:U.uNight,uRes:{value:new THREE.Vector2(innerWidth,innerHeight)}},
  vertexShader:`varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
@@ -1159,7 +1162,7 @@ const grade=new ShaderPass({uniforms:{tDiffuse:{value:null},uTime:U.uTime,uNight
  float h(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
  void main(){vec2 d=vUv-.5;float r2=dot(d,d);vec2 off=d*r2*.012;
   vec3 c=vec3(texture2D(tDiffuse,vUv+off).r,texture2D(tDiffuse,vUv).g,texture2D(tDiffuse,vUv-off).b);
-  c*=mix(1.,smoothstep(.95,.18,r2*1.9),.55+uNight*.25);
+  c*=mix(1.,(1.-smoothstep(.18,.95,r2*1.9)),.55+uNight*.25);
   c=mix(c,c*vec3(1.04,1.,.94)+vec3(.006,.004,0.),1.-uNight);c=mix(c,c*vec3(.92,.97,1.1),uNight*.6);
   c+=(h(vUv*uRes+fract(uTime*7.))-.5)*.022;gl_FragColor=vec4(max(c,0.),1.);}`});
 composer.addPass(grade);composer.addPass(new OutputPass());
