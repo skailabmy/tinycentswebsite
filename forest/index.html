@@ -277,7 +277,6 @@ import {RenderPass} from 'three/addons/postprocessing/RenderPass.js';
 import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
 import {ShaderPass} from 'three/addons/postprocessing/ShaderPass.js';
 import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
-import {Reflector} from 'three/addons/objects/Reflector.js';
 import {mergeGeometries,mergeVertices} from 'three/addons/utils/BufferGeometryUtils.js';
 {
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
@@ -319,7 +318,7 @@ if(renderer){
 const DPR=Math.min(devicePixelRatio||1,Q?1.6:1.35);
 renderer.setPixelRatio(DPR);renderer.setSize(canvas.clientWidth||innerWidth,canvas.clientHeight||innerHeight,false);
 renderer.setClearColor(0x8b84a6,1);renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=.9;
-renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.shadowMap.enabled=false;
 const scene=new THREE.Scene();
 scene.fog=new THREE.FogExp2(0xffffff,.0016);
 const camera=new THREE.PerspectiveCamera(MOB?62:48,innerWidth/innerHeight,.5,7000);
@@ -343,7 +342,7 @@ palAt(0);
 
 // ---------- lights ----------
 const hemi=new THREE.HemisphereLight(0xffffff,0x444444,1);scene.add(hemi);
-const sun=new THREE.DirectionalLight(0xffffff,3);sun.castShadow=true;sun.shadow.mapSize.set(Q?2048:1024,Q?2048:1024);
+const sun=new THREE.DirectionalLight(0xffffff,3);sun.castShadow=false;sun.shadow.mapSize.set(Q?2048:1024,Q?2048:1024);
 Object.assign(sun.shadow.camera,{left:-110,right:110,top:110,bottom:-110,near:10,far:900});
 sun.shadow.bias=-.0005;sun.shadow.normalBias=.6;scene.add(sun,sun.target);
 const treeLight=new THREE.PointLight('#ffc45a',0,320,1.2);treeLight.position.set(0,95,0);scene.add(treeLight);
@@ -430,14 +429,8 @@ vec3 shade(vec3 n,vec3 refl){vec3 v=normalize(cameraPosition-vW);float fr=.03+.9
  const river=new THREE.Mesh(g,m);river.renderOrder=1;scene.add(river);
 }
 const POND_VS=`varying vec3 vW;varying vec2 vUv;void main(){vUv=uv;vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`;
-// Phones get a plain shader pond (sky reflection, no render-to-texture): the real mirror crashes the picture on iPhones
-const pond=Q?new Reflector(new THREE.CircleGeometry(POND.r+10,64),{textureWidth:1024,textureHeight:1024,clipBias:.003,
- shader:{uniforms:Object.assign({tDiffuse:{value:null},textureMatrix:{value:null},color:{value:null}},waterU),
-  vertexShader:`uniform mat4 textureMatrix;varying vec4 vUvR;varying vec3 vW;varying vec2 vUv;void main(){vUv=uv;vUvR=textureMatrix*vec4(position,1.);vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
-  fragmentShader:`uniform sampler2D tDiffuse;varying vec4 vUvR;`+WATER_FS+`void main(){vec3 n=waterN(vW.xz*1.6);vec2 off=n.xz*.9;
-   vec4 uvr=vUvR;uvr.xy+=off*uvr.w*.04;vec3 refl=texture2DProj(tDiffuse,uvr).rgb;
-   vec3 col=shade(n,refl*1.05);gl_FragColor=vec4(col,1.);}`}}):
- new THREE.Mesh(new THREE.CircleGeometry(POND.r+10,48),new THREE.ShaderMaterial({uniforms:waterU,vertexShader:POND_VS,
+// A plain shader pond: it reflects the sky, with no second render of the scene
+const pond=new THREE.Mesh(new THREE.CircleGeometry(POND.r+10,48),new THREE.ShaderMaterial({uniforms:waterU,vertexShader:POND_VS,
   fragmentShader:WATER_FS+`void main(){vec3 n=waterN(vW.xz*1.6);vec3 v=normalize(cameraPosition-vW);vec3 r=reflect(-v,n);vec3 sky=mix(uHor,uZen,pow(clamp(r.y,0.,1.),.5));gl_FragColor=vec4(shade(n,sky),1.);}`}));
 pond.rotation.x=-Math.PI/2;pond.position.set(POND.x,WATER_Y,POND.z);scene.add(pond);
 // lily pads and night lotuses on the pond
